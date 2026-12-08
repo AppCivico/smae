@@ -115,12 +115,24 @@ function removeItem(i) {
   model.value.splice(i, 1);
 }
 
+// O percentual é só uma calculadora para chegar ao valor: nunca é enviado.
+// Se fosse, o backend conferiria o valor contra o percentual arredondado a duas
+// casas e recusaria qualquer diferença de centavo.
+const percentuaisDigitados = reactive(new WeakMap());
+
+watch(() => model.value, (itens) => {
+  itens?.forEach((item) => {
+    // registros já salvos podem trazer o percentual gravado
+    delete item.percentual_empenho;
+    delete item.percentual_liquidado;
+  });
+}, { immediate: true });
+
 function obterCampos(coluna) {
   switch (coluna) {
     case 'empenho':
       return {
         base: props.respostasof.empenho_liquido,
-        campoPercentual: 'percentual_empenho',
         campoValor: 'valor_empenho',
       };
 
@@ -128,7 +140,6 @@ function obterCampos(coluna) {
     case 'liquidacao':
       return {
         base: props.respostasof.valor_liquidado,
-        campoPercentual: 'percentual_liquidado',
         campoValor: 'valor_liquidado',
       };
 
@@ -137,33 +148,61 @@ function obterCampos(coluna) {
   }
 }
 
-function atualizarDePercentagem(i, coluna) {
-  const { base, campoPercentual, campoValor } = obterCampos(coluna);
-  const percentual = model.value[i][campoPercentual];
-
-  if (percentual === 0) {
-    model.value[i][campoPercentual] = null;
-    return;
-  }
-
-  model.value[i][campoValor] = new Big(percentual)
-    .times(new Big(base).div(100))
-    .toFixed(2);
+// zero também conta como vazio: itens novos nascem com valor 0
+function estaVazio(valor) {
+  return valor === null || valor === undefined || valor === '' || Number(valor) === 0;
 }
 
-function atualizarDeValor(i, coluna, valor) {
-  const { base, campoPercentual } = obterCampos(coluna);
+function formatarPercentual(percentual) {
+  return dinheiro(percentual, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
 
-  if (valor === null || valor === undefined || valor === ''
-    || !Number(base)) {
-    model.value[i][campoPercentual] = null;
-    return;
+function percentualExibido(item, coluna) {
+  const digitado = percentuaisDigitados.get(item)?.[coluna];
+
+  if (digitado !== undefined) {
+    return digitado === null ? '' : formatarPercentual(digitado);
   }
 
-  model.value[i][campoPercentual] = Number(new Big(valor)
-    .times(100)
-    .div(new Big(base))
-    .toFixed(2));
+  const { base, campoValor } = obterCampos(coluna);
+
+  if (estaVazio(item[campoValor]) || !Number(base)) {
+    return '';
+  }
+
+  return formatarPercentual(
+    Number(new Big(item[campoValor]).times(100).div(new Big(base)).toFixed(2)),
+  );
+}
+
+function atualizarDePercentagem(item, coluna, texto) {
+  const { base, campoValor } = obterCampos(coluna);
+  const digitos = texto.replace(/\D/g, '');
+  const percentual = digitos === '' ? null : Number(digitos) / 100;
+
+  if (!percentuaisDigitados.has(item)) {
+    percentuaisDigitados.set(item, {});
+  }
+  percentuaisDigitados.get(item)[coluna] = percentual;
+
+  if (percentual !== null && Number(base)) {
+    // espelha `DivPerc2Decimal()` do backend
+    item[campoValor] = new Big(base)
+      .times(new Big(percentual).div(100))
+      .toFixed(2);
+  }
+}
+
+// ao editar o valor, o percentual volta a ser calculado a partir dele
+function esquecerPercentualDigitado(item, coluna) {
+  const digitados = percentuaisDigitados.get(item);
+
+  if (digitados) {
+    delete digitados[coluna];
+  }
 }
 
 async function addItem() {
@@ -293,7 +332,7 @@ maisRecentesDosItens.liquidação: {{ maisRecentesDosItens.liquidação }}
             :name="`${name}[${i}].valor_empenho`"
             type="text"
             class="inputtext light"
-            @update:model-value="(valor) => atualizarDeValor(i, 'empenho', valor)"
+            @update:model-value="esquecerPercentualDigitado(item, 'empenho')"
           />
         </td>
         <td>
@@ -315,7 +354,7 @@ maisRecentesDosItens.liquidação: {{ maisRecentesDosItens.liquidação }}
             :name="`${name}[${i}].valor_liquidado`"
             type="text"
             class="inputtext light"
-            @update:model-value="(valor) => atualizarDeValor(i, 'liquidação', valor)"
+            @update:model-value="esquecerPercentualDigitado(item, 'liquidação')"
           />
         </td>
         <td>
