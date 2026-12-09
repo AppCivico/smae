@@ -249,13 +249,13 @@ describe('detalhes por tela', () => {
   });
 
   describe('AddRealizadoNota e a resposta do SOF depois da troca de ano', () => {
-    async function validarEmAndamento(resultado, { falhar = false } = {}) {
+    async function validarEmAndamento(resultado) {
       const wrapper = montar(AddRealizadoNota, { anoDeReferencia: 2024 });
       const dotacaoStore = useDotaçãoStore();
       let concluir;
       dotacaoStore.getDotaçãoRealizadoNota
-        .mockImplementation(() => new Promise((resolve, reject) => {
-          concluir = () => (falhar ? reject(resultado) : resolve(resultado));
+        .mockImplementation(() => new Promise((resolve) => {
+          concluir = () => resolve(resultado);
         }));
 
       await wrapper.find('input[name="nota_empenho"]').setValue('123');
@@ -305,19 +305,23 @@ describe('detalhes por tela', () => {
       expect(wrapper.find('input[name="nota_ano"]').element.value).toBe('2023');
     });
 
-    // é assim que a tela exibe a recusa do SOF
-    const recusa = { informacao_valida: false };
+    // como `getDotaçãoRealizadoNota` entrega a recusa do SOF: resolve, não rejeita
+    const recusa = {
+      error: new Error('Dotação/Processo ou Nota de Empenho não foi encontrada, confira os valores informados.'),
+    };
 
     it('sem troca de ano, exibe a recusa do SOF', async () => {
-      const { wrapper, concluir } = await validarEmAndamento(recusa, { falhar: true });
+      const { wrapper, concluir } = await validarEmAndamento(recusa);
       concluir();
       await flushPromises();
 
       expect(wrapper.text()).toContain('Dotação não encontrada');
+      expect(wrapper.text()).not.toContain('Aguardando resposta do SOF');
+      expect(wrapper.find('input[name="nota_empenho"]').element.value).toBe('000123');
     });
 
     it('descarta a recusa que chega depois da troca de ano', async () => {
-      const { wrapper, concluir } = await validarEmAndamento(recusa, { falhar: true });
+      const { wrapper, concluir } = await validarEmAndamento(recusa);
 
       await wrapper.setProps({ anoDeReferencia: 2023 });
       concluir();
