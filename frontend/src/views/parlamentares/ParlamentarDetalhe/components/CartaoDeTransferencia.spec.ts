@@ -73,23 +73,39 @@ describe('CartaoDeTransferencia', () => {
     expect(linhas[1].classes()).toContain(classe);
   });
 
-  it('representa o percentual do parlamentar na barra, limitado a 100%', () => {
-    const barras = montar().findAll('.cartao-de-transferencia__barra');
+  it('exibe no cabeçalho a participação do parlamentar no repasse da transferência', () => {
+    const participacao = montar().findAll('header dl')
+      .find((dl) => dl.find('dt').text() === 'Participação do parlamentar');
 
-    expect(barras[0].attributes('aria-label')).toBe('50% da distribuição');
-    expect(barras[0].find('.cartao-de-transferencia__barra-parlamentar').attributes('style'))
-      .toContain('width: 50%');
-    expect(barras[1].find('.cartao-de-transferencia__barra-parlamentar').attributes('style'))
-      .toContain('width: 100%');
+    expect(participacao?.find('dd').text()).toBe('30%');
   });
 
-  it('totaliza os valores e explica a legenda no rodapé', () => {
+  it('exibe até duas casas decimais na participação quando ela não é inteira', () => {
+    const participacao = montar({ ...transferencia, valor_repasse: 900000 }).findAll('header dl')
+      .find((dl) => dl.find('dt').text() === 'Participação do parlamentar');
+
+    expect(participacao?.find('dd').text()).toBe('33,33%');
+  });
+
+  it('usa travessão na participação quando a transferência não tem valor de repasse', () => {
+    const participacao = montar({ ...transferencia, valor_repasse: 0 }).findAll('header dl')
+      .find((dl) => dl.find('dt').text() === 'Participação do parlamentar');
+
+    expect(participacao?.find('dd').text()).toBe('—');
+  });
+
+  it('não exibe mais o percentual do parlamentar por distribuição', () => {
+    const cartao = montar();
+
+    expect(cartao.findAll('thead th')).toHaveLength(5);
+    expect(cartao.find('.cartao-de-transferencia__barra').exists()).toBe(false);
+  });
+
+  it('totaliza os valores no rodapé', () => {
     const rodape = montar().find('tfoot').text();
 
     expect(rodape).toContain('750.000,00');
     expect(rodape).toContain('300.000,00');
-    expect(rodape).toContain('valor da distribuição');
-    expect(rodape).toContain('valor do parlamentar');
   });
 
   it('totaliza no rodapé o valor do parlamentar nas distribuições, e não o da emenda', () => {
@@ -127,6 +143,6 @@ describe('CartaoDeTransferencia', () => {
 
     expect(linhas).toHaveLength(1);
     expect(linhas[0].text()).toBe('Nenhuma distribuição registrada.');
-    expect(linhas[0].find('td').attributes('colspan')).toBe('6');
+    expect(linhas[0].find('td').attributes('colspan')).toBe('5');
   });
 });

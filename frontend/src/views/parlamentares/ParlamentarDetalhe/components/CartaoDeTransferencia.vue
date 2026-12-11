@@ -46,16 +46,19 @@ const colunas: Colunas = [
     formatador: moeda,
     atributosDaColuna: { class: 'col--valor' },
   },
-  {
-    chave: 'pct_parlamentar',
-    label: 'Valor investido pelo parlamentar nesta distribuição',
-    atributosDaColuna: { class: 'col--investimento' },
-  },
 ];
 
-const larguraDoParlamentar = (percentual: number) => `${Math.min(Math.max(percentual, 0), 100)}%`;
+const participacaoDoParlamentar = computed(() => {
+  const { valor_repasse: repasse, valor_parlamentar_distribuido: doParlamentar } = props
+    .transferencia;
 
-const descricaoDaBarra = (percentual: number) => `${dinheiro(percentual, { semDecimais: true })}% da distribuição`;
+  if (!repasse) return '—';
+
+  return `${dinheiro((doParlamentar / repasse) * 100, {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  })}%`;
+});
 </script>
 
 <template>
@@ -99,6 +102,13 @@ const descricaoDaBarra = (percentual: number) => `${dinheiro(percentual, { semDe
         </dt>
         <dd>{{ moeda(transferencia.valor_distribuido) }}</dd>
       </dl>
+
+      <dl class="cartao-de-transferencia__valor">
+        <dt class="cartao-de-transferencia__rotulo">
+          Participação do parlamentar
+        </dt>
+        <dd>{{ participacaoDoParlamentar }}</dd>
+      </dl>
     </header>
 
     <SmaeTable
@@ -119,7 +129,7 @@ const descricaoDaBarra = (percentual: number) => `${dinheiro(percentual, { semDe
         #corpo
       >
         <tr>
-          <td colspan="6">
+          <td colspan="5">
             Nenhuma distribuição registrada.
           </td>
         </tr>
@@ -135,36 +145,11 @@ const descricaoDaBarra = (percentual: number) => `${dinheiro(percentual, { semDe
         </span>
       </template>
 
-      <template #celula:pct_parlamentar="{ linha }">
-        <span
-          class="cartao-de-transferencia__barra"
-          role="img"
-          :aria-label="descricaoDaBarra(linha.pct_parlamentar)"
-        >
-          <span
-            class="cartao-de-transferencia__barra-parlamentar"
-            :style="{ width: larguraDoParlamentar(linha.pct_parlamentar) }"
-          />
-        </span>
-      </template>
-
       <template #rodape>
         <tr>
           <td colspan="3" />
           <td>{{ moeda(transferencia.valor_distribuido) }}</td>
           <td>{{ moeda(transferencia.valor_parlamentar_distribuido) }}</td>
-          <td>
-            <span class="cartao-de-transferencia__legenda">
-              <span class="cartao-de-transferencia__legenda-item">
-                <span class="cartao-de-transferencia__marcador--distribuicao" />
-                valor da distribuição
-              </span>
-              <span class="cartao-de-transferencia__legenda-item">
-                <span class="cartao-de-transferencia__marcador--parlamentar" />
-                valor do parlamentar
-              </span>
-            </span>
-          </td>
         </tr>
       </template>
     </SmaeTable>
@@ -295,50 +280,5 @@ const descricaoDaBarra = (percentual: number) => `${dinheiro(percentual, { semDe
   :deep(.cartao-de-transferencia__linha--nao-contabilizada) {
     opacity: 0.5;
   }
-}
-
-.cartao-de-transferencia__barra {
-  position: relative;
-  display: block;
-  width: 22.7rem;
-  height: 1.3rem;
-  background-color: @c200;
-}
-
-.cartao-de-transferencia__barra-parlamentar {
-  position: absolute;
-  top: 0.6rem;
-  left: 0;
-  height: 0.3rem;
-  border-radius: 0 0.1rem 0.1rem 0;
-  background-color: @primary;
-}
-
-.cartao-de-transferencia__legenda {
-  display: flex;
-  gap: 3.5rem;
-  font-size: 0.8rem;
-  font-weight: 500;
-  line-height: 1.1rem;
-  letter-spacing: 0.0455em;
-}
-
-.cartao-de-transferencia__legenda-item {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  white-space: nowrap;
-}
-
-.cartao-de-transferencia__marcador--distribuicao {
-  width: 0.8rem;
-  height: 0.8rem;
-  background-color: @c200;
-}
-
-.cartao-de-transferencia__marcador--parlamentar {
-  width: 0.7rem;
-  height: 0.3rem;
-  background-color: @primary;
 }
 </style>
