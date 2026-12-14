@@ -178,7 +178,7 @@ const participacaoDoParlamentar = computed(() => {
 .cartao-de-transferencia__objeto {
   display: flex;
   flex-direction: column;
-  flex: 1 1 20rem;
+  flex: 1 1 max-content;
   gap: 0.3rem;
   max-width: 42.6rem;
 }
@@ -202,6 +202,7 @@ const participacaoDoParlamentar = computed(() => {
 
 .cartao-de-transferencia__valor {
   display: flex;
+  justify-content: space-between;
   flex-direction: column;
   gap: 0.7rem;
   flex-shrink: 0;
