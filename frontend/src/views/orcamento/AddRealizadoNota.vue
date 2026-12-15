@@ -209,6 +209,9 @@ async function validarDota(evt) {
 
       if (anoMudou()) {
         descartar();
+      } else if (r.error) {
+        // a store não rejeita: a recusa do SOF chega como `{ error }`
+        respostasof.value = { informacao_valida: false, error: r.error };
       } else {
         respostasof.value = r;
 
